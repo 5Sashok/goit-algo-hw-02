@@ -1,0 +1,97 @@
+#!/usr/bin/env python3
+"""
+Завдання 1: Імітація приймання й обробки заявок за допомогою Queue (модуль queue).
+
+- generate_request(): створює нову заявку та додає її до черги
+- process_request(): витягає заявку з черги та "обробляє" її
+- Головний цикл: інтерактивне меню або автоматичний режим (--demo N)
+"""
+
+from queue import Queue
+from dataclasses import dataclass, field
+import itertools
+import random
+import string
+import time
+import argparse
+
+@dataclass
+class Request:
+    id: int
+    payload: str
+    created_at: float = field(default_factory=time.time)
+
+class ServiceCenter:
+    def __init__(self):
+        self.queue = Queue()
+        self._id_counter = itertools.count(1)
+
+    def generate_request(self) -> Request:
+        """Створити нову заявку та додати її до черги."""
+        req_id = next(self._id_counter)
+        payload = ''.join(random.choices(string.ascii_uppercase + string.digits, k=6))
+        req = Request(req_id, payload)
+        self.queue.put(req)
+        print(f"[ENQUEUE] Request id={req.id} payload={req.payload} queued (size={self.queue.qsize()})")
+        return req
+
+    def process_request(self):
+        """Обробити заявку з черги, якщо вона є."""
+        if not self.queue.empty():
+            req: Request = self.queue.get()
+            # Імітація обробки
+            time.sleep(0.1)
+            waited = time.time() - req.created_at
+            print(f"[PROCESS] Request id={req.id} processed after wait={waited:.3f}s (left={self.queue.qsize()})")
+            return req
+        else:
+            print("[INFO] Черга пуста — немає що обробляти.")
+            return None
+
+def interactive_loop(center: ServiceCenter):
+    MENU = (
+        "\nОберіть дію:\n"
+        " 1 — Згенерувати одну заявку\n"
+        " 2 — Обробити одну заявку\n"
+        " 3 — Авто: 5 кроків (генерація + обробка)\n"
+        " 0 — Вийти\n"
+        "> "
+    )
+    while True:
+        try:
+            choice = input(MENU).strip()
+        except (EOFError, KeyboardInterrupt):
+            print("\nВихід.")
+            break
+        if choice == "1":
+            center.generate_request()
+        elif choice == "2":
+            center.process_request()
+        elif choice == "3":
+            for _ in range(5):
+                center.generate_request()
+                center.process_request()
+        elif choice == "0":
+            print("Готово. До побачення.")
+            break
+        else:
+            print("Невірний вибір, спробуйте ще.")
+
+def main():
+    parser = argparse.ArgumentParser(description="Імітація системи обробки заявок (Queue).")
+    parser.add_argument("--demo", type=int, default=0,
+                        help="Автоматичний режим: виконати N кроків (генерація+обробка) і завершити.")
+    args = parser.parse_args()
+
+    center = ServiceCenter()
+
+    if args.demo > 0:
+        for _ in range(args.demo):
+            center.generate_request()
+            center.process_request()
+        print("[DONE] Демонстраційний режим завершено.")
+    else:
+        interactive_loop(center)
+
+if __name__ == "__main__":
+    main()
